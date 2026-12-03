@@ -40,25 +40,44 @@ class DriftDetector:
 
         print("Reference data loaded:", self.reference_data.shape)
 
+    
     def create_reference_bins(self):
-        """Create fixed histogram bins from reference data."""
+        """Create quantile-based reference bins."""
 
         for feature in self.reference_data.columns:
 
             values = self.reference_data[feature].values
 
-            edges = np.histogram_bin_edges(
-                values,
-                bins=NUMBER_OF_BINS
+            # Calculate quantile-based bin edges.
+            quantiles = np.linspace(
+                0,
+                1,
+                NUMBER_OF_BINS + 1
             )
 
-            # Extend the first and last bins to include future outliers.
+            edges = np.quantile(values, quantiles)
+
+            # Remove duplicate edges.
+            edges = np.unique(edges)
+
+            # Ensure at least two valid edges.
+            if len(edges) < 2:
+                minimum = np.min(values)
+                maximum = np.max(values)
+
+                edges = np.array([
+                    minimum - EPSILON,
+                    maximum + EPSILON
+                ])
+
+            # Extend outer bins to include future values.
             edges[0] = -np.inf
             edges[-1] = np.inf
 
             self.bin_edges[feature] = edges
 
-        print("Reference bins created for all features.")
+        print("Quantile-based reference bins created for all features.")
+
 
     def calculate_kl_divergence(self, reference, current, edges):
         """Calculate KL divergence between two distributions."""
