@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+scipy
+joblib
+Flask
+Flask-SQLAlchemy
+psycopg[binary]
+python-dotenv
+matplotlib
+pytest
+gunicorn
