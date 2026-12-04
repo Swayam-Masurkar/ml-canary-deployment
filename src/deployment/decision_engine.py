@@ -1,3 +1,4 @@
+from src.deployment.rollback_logger import RollbackLogger
 from src.routing.traffic_router import TrafficRouter
 class DecisionEngine:
     """
@@ -63,6 +64,7 @@ class DecisionEngine:
         }
 
 
+    
     def execute_decision(
         self,
         router,
@@ -71,9 +73,7 @@ class DecisionEngine:
         recall,
         false_positive_rate
     ):
-        """
-        Evaluate metrics and execute the deployment decision.
-        """
+        """Evaluate metrics and execute the deployment decision."""
 
         result = self.evaluate(
             drift_score=drift_score,
@@ -83,9 +83,37 @@ class DecisionEngine:
         )
 
         if result["decision"] == "ROLLBACK":
+
+            # Capture traffic allocation before rollback.
+            traffic_before = {
+                "A": 100 - router.canary_percentage,
+                "B": router.canary_percentage
+            }
+
+            # Trigger actual rollback.
             router.trigger_rollback()
 
+            # Record traffic allocation after rollback.
+            traffic_after = {
+                "A": 100,
+                "B": 0
+            }
+
+            # Automatically record rollback event.
+            logger = RollbackLogger()
+
+            logger.log_rollback(
+                drift_score=drift_score,
+                precision=precision,
+                recall=recall,
+                false_positive_rate=false_positive_rate,
+                reasons=result["reason"],
+                traffic_before=traffic_before,
+                traffic_after=traffic_after
+            )
+
         return result
+
 
 
 if __name__ == "__main__":
