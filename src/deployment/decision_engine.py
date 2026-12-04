@@ -1,4 +1,4 @@
-
+from src.routing.traffic_router import TrafficRouter
 class DecisionEngine:
     """
     Evaluates candidate model performance and feature drift
@@ -63,30 +63,79 @@ class DecisionEngine:
         }
 
 
+    def execute_decision(
+        self,
+        router,
+        drift_score,
+        precision,
+        recall,
+        false_positive_rate
+    ):
+        """
+        Evaluate metrics and execute the deployment decision.
+        """
+
+        result = self.evaluate(
+            drift_score=drift_score,
+            precision=precision,
+            recall=recall,
+            false_positive_rate=false_positive_rate
+        )
+
+        if result["decision"] == "ROLLBACK":
+            router.trigger_rollback()
+
+        return result
+
+
 if __name__ == "__main__":
+
+    print("\n========== AUTOMATIC ROLLBACK TEST ==========")
+
+    # Create a traffic router with 10% canary traffic.
+    router = TrafficRouter(canary_percentage=10)
 
     engine = DecisionEngine()
 
-    print("\n========== DECISION ENGINE TEST ==========")
+    # -----------------------------------
+    # SCENARIO 1: SAFE DEPLOYMENT
+    # -----------------------------------
 
-    # Scenario 1: Safe deployment
-    safe_result = engine.evaluate(
+    print("\nScenario 1: Safe deployment")
+
+    safe_result = engine.execute_decision(
+        router=router,
         drift_score=0.03,
         precision=0.84,
         recall=0.83,
         false_positive_rate=0.0003
     )
 
-    print("\nScenario 1: Safe deployment")
-    print(safe_result)
+    print("Decision:", safe_result["decision"])
 
-    # Scenario 2: Unsafe deployment
-    unsafe_result = engine.evaluate(
+    assignments = router.route_batch(1000)
+
+    print("Model A traffic:", assignments.count("A"))
+    print("Model B traffic:", assignments.count("B"))
+
+    # -----------------------------------
+    # SCENARIO 2: UNSAFE DEPLOYMENT
+    # -----------------------------------
+
+    print("\nScenario 2: Unsafe deployment")
+
+    unsafe_result = engine.execute_decision(
+        router=router,
         drift_score=0.20,
         precision=0.40,
         recall=0.60,
         false_positive_rate=0.03
     )
 
-    print("\nScenario 2: Unsafe deployment")
-    print(unsafe_result)
+    print("Decision:", unsafe_result["decision"])
+    print("Reasons:", unsafe_result["reason"])
+
+    assignments = router.route_batch(1000)
+
+    print("Model A traffic:", assignments.count("A"))
+    print("Model B traffic:", assignments.count("B"))
